@@ -3,14 +3,18 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>LostFinder AI</title>
+    <meta name="description" content="LostFinder AI ayuda a identificar y encontrar objetos perdidos mediante inteligencia artificial.">
+    <title>{% block title %}LostFinder AI{% endblock %}</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
 
-    <nav>
-        <a href="{{ url_for('index') }}">🔍 LostFinder AI</a>
-        <div>
+    <nav class="navbar" aria-label="Navegación principal">
+        <a class="brand" href="{{ url_for('index') }}">
+            <span class="brand-mark" aria-hidden="true">LF</span>
+            <span>LostFinder <strong>AI</strong></span>
+        </a>
+        <div class="nav-links">
             <a href="{{ url_for('upload') }}">Reportar objeto</a>
             <a href="{{ url_for('search') }}">Buscar</a>
         </div>

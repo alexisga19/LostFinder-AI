@@ -1,3 +1,10 @@
+"""Aplicación web principal de LostFinder AI.
+
+Este módulo conecta Flask con Azure Blob Storage, Azure Computer Vision
+y una base de datos SQLite. Expone las rutas para registrar, consultar y
+buscar objetos perdidos.
+"""
+
 import os
 import uuid
 import sqlite3
@@ -13,6 +20,11 @@ app.config['UPLOAD_FOLDER'] = 'uploads'
 app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16MB máximo
 
 ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg'}
+
+# Se crean al iniciar la aplicación para que funcione tanto con
+# `python app.py` como con un servidor WSGI externo.
+os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
+os.makedirs('database', exist_ok=True)
 
 # ──────────────────────────────────────────────
 # CLIENTES DE AZURE
@@ -32,6 +44,11 @@ blob_service_client = BlobServiceClient.from_connection_string(
 # ──────────────────────────────────────────────
 
 def init_db():
+    """Crea la tabla principal si todavía no existe.
+
+    SQLite se utiliza como almacenamiento sencillo de los registros.
+    La función es segura para ejecutarla varias veces.
+    """
     conn = sqlite3.connect('database/lostfinder.db')
     cursor = conn.cursor()
     cursor.execute('''
@@ -51,20 +68,33 @@ def init_db():
     conn.close()
 
 def get_db():
+    """Abre una conexión SQLite y habilita el acceso por nombre de columna."""
     conn = sqlite3.connect('database/lostfinder.db')
     conn.row_factory = sqlite3.Row
     return conn
+
+
+init_db()
 
 # ──────────────────────────────────────────────
 # FUNCIONES AUXILIARES
 # ──────────────────────────────────────────────
 
 def allowed_file(filename):
+    """Indica si el nombre de archivo tiene una extensión permitida."""
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
 
 
 def subir_a_blob(ruta_local, nombre_archivo):
-    """Sube imagen a Azure Blob Storage y retorna la URL pública"""
+    """Sube una imagen a Azure Blob Storage y devuelve su URL pública.
+
+    Args:
+        ruta_local: Ruta temporal del archivo en el servidor.
+        nombre_archivo: Nombre único con el que se guardará el blob.
+
+    Returns:
+        URL pública construida para el contenedor configurado.
+    """
     blob_client = blob_service_client.get_blob_client(
         container=config.BLOB_CONTAINER_NAME,
         blob=nombre_archivo
@@ -77,7 +107,15 @@ def subir_a_blob(ruta_local, nombre_archivo):
 
 
 def analizar_imagen(ruta_local):
-    """Analiza imagen con Azure Computer Vision y retorna resultados"""
+    """Analiza una imagen y extrae nombre, descripción y etiquetas.
+
+    Args:
+        ruta_local: Ruta de la imagen que será enviada a Azure.
+
+    Returns:
+        Diccionario con nombre, descripción, etiquetas separadas por comas
+        y nivel de confianza del análisis.
+    """
     with open(ruta_local, 'rb') as imagen:
         caracteristicas = [
             VisualFeatureTypes.description,
@@ -113,6 +151,7 @@ def analizar_imagen(ruta_local):
 
 @app.route('/')
 def index():
+    """Muestra la portada y los seis registros más recientes."""
     db = get_db()
     objetos = db.execute('SELECT * FROM objetos ORDER BY fecha DESC LIMIT 6').fetchall()
     db.close()
@@ -121,6 +160,11 @@ def index():
 
 @app.route('/upload', methods=['GET', 'POST'])
 def upload():
+    """Gestiona el formulario de reporte y su procesamiento.
+
+    GET muestra el formulario. POST valida el archivo, lo analiza,
+    lo publica en Azure y guarda el registro en SQLite.
+    """
     if request.method == 'POST':
         archivo = request.files.get('imagen')
         lugar = request.form.get('lugar', 'No especificado')
@@ -168,6 +212,7 @@ def upload():
 
 @app.route('/resultado/<int:objeto_id>')
 def resultado(objeto_id):
+    """Muestra el detalle de un objeto identificado por su ID."""
     db = get_db()
     objeto = db.execute('SELECT * FROM objetos WHERE id = ?', (objeto_id,)).fetchone()
     db.close()
@@ -178,6 +223,7 @@ def resultado(objeto_id):
 
 @app.route('/search')
 def search():
+    """Busca objetos por nombre, descripción o etiquetas."""
     query = request.args.get('q', '')
     db = get_db()
     if query:
@@ -197,7 +243,4 @@ def search():
 # ──────────────────────────────────────────────
 
 if __name__ == '__main__':
-    os.makedirs('uploads', exist_ok=True)
-    os.makedirs('database', exist_ok=True)
-    init_db()
     app.run(debug=True)

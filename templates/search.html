@@ -1,9 +1,11 @@
 {% extends "base.html" %}
+{% block title %}Buscar objetos | LostFinder AI{% endblock %}
 
 {% block content %}
 
 <section class="busqueda">
-    <h2>🔎 Buscar objeto perdido</h2>
+    <span class="eyebrow">Directorio de objetos</span>
+    <h2>Buscar objeto perdido</h2>
 
     <form action="{{ url_for('search') }}" method="GET">
         <div class="buscador">

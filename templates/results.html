@@ -1,9 +1,11 @@
 {% extends "base.html" %}
+{% block title %}Resultado del análisis | LostFinder AI{% endblock %}
 
 {% block content %}
 
 <section class="resultado">
-    <h2>✅ Objeto registrado exitosamente</h2>
+    <span class="success-badge">Registro completado</span>
+    <h2>Objeto registrado exitosamente</h2>
 
     <div class="resultado-card">
         <img src="{{ objeto['imagen_url'] }}" alt="{{ objeto['nombre'] }}">
